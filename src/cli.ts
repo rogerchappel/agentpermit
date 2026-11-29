@@ -67,19 +67,19 @@ try {
 } catch (error) {
   if (error instanceof AgentPermitError) {
     console.error(`agentpermit: ${error.message}`);
-    process.exit(error.exitCode);
-  }
-  if (error instanceof InvalidArgumentError) {
+    process.exitCode = error.exitCode;
+  } else if (error instanceof InvalidArgumentError) {
     console.error(`agentpermit: ${error.message}`);
-    process.exit(2);
-  }
-  if (error && typeof error === 'object' && 'code' in error && String(error.code).startsWith('commander.')) {
+    process.exitCode = 2;
+  } else if (error && typeof error === 'object' && 'code' in error && String(error.code).startsWith('commander.')) {
     if (error.code === 'commander.helpDisplayed' || error.code === 'commander.version') {
-      process.exit(0);
+      process.exitCode = 0;
+    } else {
+      process.exitCode = 2;
     }
-    process.exit(2);
+  } else {
+    throw error;
   }
-  throw error;
 }
 
 function parseFormat(value: string): OutputFormat {
