@@ -13,6 +13,17 @@ test('CI npm fallback accepts the repository workflow', () => {
   assert.equal(checkWorkflow(validWorkflow), true);
 });
 
+test('CI npm fallback identifies the package-lock branch despite its separate install', () => {
+  assert.equal((validWorkflow.match(/^\s+npm ci$/gm) ?? []).length, 1);
+  assert.match(validWorkflow, /npm ci\n[\s\S]*npm run check --if-present/);
+  assert.equal(checkWorkflow(validWorkflow), true);
+});
+
+test('CI npm fallback rejects a missing package-lock install', () => {
+  const withoutInstall = validWorkflow.replace('            npm ci\n', '');
+  assert.throws(() => checkWorkflow(withoutInstall), /expected npm install in package-lock branch/);
+});
+
 test('CI npm fallback rejects missing commands', () => {
   assert.throws(() => checkWorkflow(withNpmBranch(npmBranch.replace('npm run smoke --if-present\n', ''))));
 });

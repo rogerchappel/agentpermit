@@ -14,11 +14,13 @@ export function checkWorkflow(source) {
   ];
   const lines = source.split('\n');
   const npmBranches = [];
+  const packageLockIndex = lines.findIndex((line) => line === '          elif [ -f package-lock.json ]; then');
+  assert.notEqual(packageLockIndex, -1, 'expected package-lock npm branch');
   const npmInstallIndexes = lines
     .map((line, index) => ({ line: line.trim(), index }))
-    .filter(({ line }) => line === 'npm ci' || line === 'npm install')
+    .filter(({ line, index }) => (line === 'npm ci' || line === 'npm install') && index > packageLockIndex)
     .map(({ index }) => index);
-  assert.equal(npmInstallIndexes.length, 1, 'expected only the package-lock npm branch');
+  assert.ok(npmInstallIndexes.length >= 1, 'expected npm install in package-lock branch');
 
   const installIndex = npmInstallIndexes[0];
   let elseIndex = -1;
