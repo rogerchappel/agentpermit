@@ -63,7 +63,7 @@ function isFileExistsError(error: unknown): boolean {
 
 async function readJson(filePath: string): Promise<unknown> {
   try {
-    return JSON.parse(await readFile(filePath, 'utf8')) as unknown;
+    return parseJsonRejectingDuplicateKeys(await readFile(filePath, 'utf8'), filePath);
   } catch (error) {
     if (error instanceof SyntaxError) throw new AgentPermitError(`Invalid JSON in ${filePath}: ${error.message}`);
     if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
@@ -71,6 +71,38 @@ async function readJson(filePath: string): Promise<unknown> {
     }
     throw error;
   }
+}
+
+
+function parseJsonRejectingDuplicateKeys(source: string, filePath: string): unknown {
+  const seen = new Set<string>();
+  const stack: Array<{ keys: Set<string>; expectKey: boolean }> = [];
+  let inString = false;
+  let escaped = false;
+  let tokenStart = -1;
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') {
+        inString = false;
+        const parent = stack[stack.length - 1];
+        let j = i + 1; while (/\s/.test(source[j] ?? '')) j += 1;
+        if (parent && parent.expectKey && source[j] === ':') {
+          const key = JSON.parse(source.slice(tokenStart, i + 1)) as string;
+          if (parent.keys.has(key)) throw new AgentPermitError(`Duplicate JSON object key "${key}" in ${filePath}`);
+          parent.keys.add(key); parent.expectKey = false;
+        }
+      }
+      continue;
+    }
+    if (ch === '"') { inString = true; tokenStart = i; continue; }
+    if (ch === '{') stack.push({ keys: new Set(), expectKey: true });
+    else if (ch === '}') stack.pop();
+    else if (ch === ',') { const parent = stack[stack.length - 1]; if (parent) parent.expectKey = true; }
+  }
+  return JSON.parse(source) as unknown;
 }
 
 function sampleTrace(): { actions: ProposedAction[] } {
