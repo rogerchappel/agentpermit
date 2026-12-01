@@ -92,3 +92,17 @@ for (const existingFile of ['agentpermit.policy.json', 'agentpermit.trace.json']
     assert.equal(readFileSync(path.join(target, existingFile), 'utf8'), existingContents);
   });
 }
+
+test('duplicate keys in policy and trace JSON are rejected with file paths', () => {
+  for (const [file, contents] of [
+    ['agentpermit.policy.json', '{"version":1,"version":1}'],
+    ['agentpermit.trace.json', '{"actions":[],"actions":[]}']
+  ]) {
+    const dir = mkdtempSync(path.join(tmpdir(), 'agentpermit-'));
+    writeFileSync(path.join(dir, 'agentpermit.policy.json'), file.includes('policy') ? contents : readFileSync('fixtures/clean/agentpermit.policy.json', 'utf8'));
+    writeFileSync(path.join(dir, 'agentpermit.trace.json'), file.includes('trace') ? contents : '{"actions":[]}');
+    const result = run(['check', dir]);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, new RegExp(`Duplicate JSON object key.*${file.replaceAll('.', '\\.')}\\n$`));
+  }
+});
