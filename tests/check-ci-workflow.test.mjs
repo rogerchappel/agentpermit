@@ -13,6 +13,16 @@ test('CI npm fallback accepts the repository workflow', () => {
   assert.equal(checkWorkflow(validWorkflow), true);
 });
 
+test('CI selects the frozen pnpm install when pnpm-lock.yaml exists', () => {
+  assert.match(validWorkflow, /if \[ -f pnpm-lock\.yaml \]; then[\s\S]*?pnpm install --frozen-lockfile[\s\S]*?elif \[ -f package-lock\.json \]; then/);
+  assert.equal((validWorkflow.match(/^\s+pnpm install --frozen-lockfile$/gm) ?? []).length, 1);
+});
+
+test('CI selects npm ci when package-lock.json exists and pnpm lockfile does not', () => {
+  assert.match(validWorkflow, /elif \[ -f package-lock\.json \]; then[\s\S]*?npm ci[\s\S]*?npm run release:check/);
+  assert.equal((validWorkflow.match(/^\s+npm ci$/gm) ?? []).length, 1);
+});
+
 test('CI npm fallback identifies the package-lock branch despite its separate install', () => {
   assert.equal((validWorkflow.match(/^\s+npm ci$/gm) ?? []).length, 1);
   assert.match(validWorkflow, /npm ci\n[\s\S]*npm run check --if-present/);
