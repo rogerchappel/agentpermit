@@ -55,3 +55,20 @@ test('non-tag events cannot enter the publishing workflow', () => {
   assert.doesNotMatch(releaseWorkflow, /pull_request:|workflow_dispatch:/);
   assert.doesNotMatch(releaseWorkflow, /npm publish[^\n]*--dry-run/);
 });
+
+test('packed npm metadata preserves package and executable identity', async () => {
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { execFileSync } = await import('node:child_process');
+  const dir = await mkdtemp(join(tmpdir(), 'agentpermit-packed-contract-'));
+  try {
+    const packed = JSON.parse(execFileSync('npm', ['pack', '--json', '--pack-destination', dir], { encoding: 'utf8' }))[0];
+    const metadata = JSON.parse(execFileSync('tar', ['-xOzf', join(dir, packed.filename), 'package/package.json'], { encoding: 'utf8' }));
+    assert.equal(metadata.name, '@rogerchappel/agentpermit');
+    assert.equal(metadata.version, manifest.version);
+    assert.equal(metadata.bin.agentpermit, './dist/cli.js');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
