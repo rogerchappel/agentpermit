@@ -19,7 +19,7 @@ test('policy schema accepts repository examples and rejects malformed policies',
 
 test('trace schema accepts repository examples and rejects malformed actions', async () => {
   const validate = ajv.compile(await loadSchema('trace'));
-  for (const file of ['clean/agentpermit.trace.json', 'mixed/agentpermit.trace.json']) {
+  for (const file of ['clean/agentpermit.trace.json', 'mixed/agentpermit.trace.json', '../examples/agentpermit.trace.json']) {
     assert.equal(validate(await loadFixture(file)), true, `${file}: ${ajv.errorsText(validate.errors)}`);
   }
   assert.equal(validate({ actions: [{ id: 'a' }] }), false);
